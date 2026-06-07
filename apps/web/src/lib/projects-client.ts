@@ -71,7 +71,7 @@ export interface AccountDetail {
   updated_at: string;
 }
 
-export interface AccountMemberGroup {
+interface AccountMemberGroup {
   group_id: string;
   name: string;
 }
@@ -92,7 +92,7 @@ export interface AccountMember {
   joined_at: string;
 }
 
-export interface ProjectGroupAccessSource {
+interface ProjectGroupAccessSource {
   group_id: string;
   group_name: string;
   role: ProjectRole;
@@ -165,7 +165,7 @@ export interface ResendInviteResult {
   email_skip_reason: string | null;
 }
 
-export interface AccountInviteDescribeFull {
+interface AccountInviteDescribeFull {
   invite_id: string;
   account_id: string;
   account_name: string | null;
@@ -179,7 +179,7 @@ export interface AccountInviteDescribeFull {
   email_matches_caller: true;
 }
 
-export interface AccountInviteDescribeRedacted {
+interface AccountInviteDescribeRedacted {
   invite_id: string;
   expired: boolean;
   accepted_at: string | null;
@@ -367,10 +367,6 @@ function unwrap<T>(response: { data?: T; success: boolean; error?: Error }) {
     throw response.error ?? new Error('Project request failed');
   }
   return response.data;
-}
-
-export async function listProjects() {
-  return unwrap(await backendApi.get<KortixProject[]>('/projects'));
 }
 
 export async function listProjectsForAccount(accountId?: string) {
@@ -865,7 +861,7 @@ export interface AdminConnector {
   /** Credential storage model — one shared project credential vs each member's own. */
   credentialMode: 'shared' | 'per_user';
   actions: ConnectorAction[];
-  authSecret: string | null;
+  hasAuth: boolean;
   sharing: ConnectorSharing | null;
   secretSet: boolean;
 }
@@ -990,7 +986,7 @@ export interface ConnectorDraftInput {
   url?: string;
   transport?: 'http' | 'sse';
   endpoint?: string;
-  baseUrl?: string;
+  base_url?: string;
   spec?: string;
   /** Credential storage mode. */
   credential?: 'shared' | 'per_user';
@@ -1173,10 +1169,10 @@ export interface RebuildSnapshotResponse {
   snapshot_name: string;
 }
 
-export async function listProjectSandboxes(projectId: string) {
+export async function listSandboxTemplates(projectId: string) {
   return unwrap(
     await backendApi.get<SandboxTemplatesResponse>(
-      `/projects/${projectId}/sandboxes`,
+      `/projects/${projectId}/sandbox-templates`,
     ),
   );
 }
@@ -1728,7 +1724,7 @@ export async function commitSessionChanges(
 // ---------------------------------------------------------------------------
 // Project sessions — one branch + sandbox per row. session_id == sandbox_id
 // == branch_name (same UUID), so "Open session" routes to
-// /instances/{session_id}/dashboard.
+// /projects/{project_id}/sessions/{session_id}.
 // ---------------------------------------------------------------------------
 
 export type ProjectSessionStatus =
@@ -1850,10 +1846,7 @@ export async function getProjectSession(
 export async function updateProjectSession(
   projectId: string,
   sessionId: string,
-  input: {
-    name?: string;
-    metadata?: Record<string, unknown>;
-  },
+  input: { name?: string | null; metadata?: Record<string, unknown> | null },
 ) {
   return unwrap(
     await backendApi.patch<ProjectSession>(
@@ -1951,7 +1944,7 @@ export async function syncOpencodeSessionData(
 // in `project_trigger_runtime` so a fire doesn't amplify into a git commit.
 // ---------------------------------------------------------------------------
 
-export type ProjectTriggerType = 'cron' | 'webhook';
+type ProjectTriggerType = 'cron' | 'webhook';
 
 /** Parsed trigger spec — what the listing endpoint returns. */
 export interface ProjectTrigger {
@@ -1978,7 +1971,7 @@ export interface ProjectTrigger {
 
 /** Parse error surfaced by the listing endpoint so the UI can render
  * broken triggers next to green ones. */
-export interface ProjectTriggerParseError {
+interface ProjectTriggerParseError {
   slug: string;
   path: string;
   error: string;
@@ -2085,7 +2078,7 @@ export async function fireProjectTrigger(projectId: string, slug: string) {
 // team-membership coupling. Access gated by `project_members` only.
 // ---------------------------------------------------------------------------
 
-export type ProjectSessionSandboxStatus =
+type ProjectSessionSandboxStatus =
   | 'provisioning'
   | 'active'
   | 'stopped'
@@ -2097,7 +2090,7 @@ export interface ProjectSessionSandbox {
   session_id: string;
   project_id: string;
   account_id: string;
-  provider: 'daytona' | 'local_docker' | 'justavps';
+  provider: 'daytona' | 'local_docker';
   external_id: string | null;
   base_url: string | null;
   status: ProjectSessionSandboxStatus;
@@ -2119,10 +2112,6 @@ export async function getProjectSessionSandbox(
   );
   if (!response.success || !response.data) return null;
   return response.data;
-}
-
-export async function createProject(input: ProjectInput) {
-  return unwrap(await backendApi.post<KortixProject>('/projects', input));
 }
 
 export async function createProjectRepo(input: CreateProjectRepoInput) {

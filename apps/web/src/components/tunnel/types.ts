@@ -75,11 +75,11 @@ export const CAPABILITY_REGISTRY: CapabilityInfo[] = [
 ];
 
 export interface ScopeInfo {
-  key: string;  
-  capability: string;    
-  label: string;         
-  description: string;   
-  category: string;      
+  key: string;
+  capability: string;
+  label: string;
+  description: string;
+  category: string;
 }
 
 export const SCOPE_REGISTRY: ScopeInfo[] = [
@@ -91,8 +91,8 @@ export const SCOPE_REGISTRY: ScopeInfo[] = [
 
 export interface ExpiryOption {
   label: string;
-  value: string; 
-  ms: number | null; 
+  value: string;
+  ms: number | null;
 }
 
 export const EXPIRY_OPTIONS: ExpiryOption[] = [

@@ -68,9 +68,9 @@ import { ReferralDialog } from '@/components/referrals/referral-dialog';
 import { useCurrentAccountStore } from '@/stores/current-account-store';
 import { listAccounts } from '@/lib/projects-client';
 
-export type UserMenuVariant = 'header' | 'sidebar';
+type UserMenuVariant = 'header' | 'sidebar';
 
-export interface UserMenuUser {
+interface UserMenuUser {
   name: string;
   email: string;
   avatar: string;
@@ -347,7 +347,6 @@ export function UserMenu({
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         defaultTab={settingsTab}
-        returnUrl={typeof window !== 'undefined' ? window?.location?.href || '/' : '/'}
       />
       <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
       <DownloadAppsModal open={downloadOpen} onOpenChange={setDownloadOpen} />

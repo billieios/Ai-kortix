@@ -15,7 +15,6 @@ import { useMemo, useCallback, useRef, useEffect } from 'react';
 import { useModelStore, type ModelKey } from './use-model-store';
 import type { FlatModel } from '@/components/session/session-chat-input';
 import type { Agent, ProviderListResponse, Config } from '@opencode-ai/sdk/v2/client';
-import { featureFlags } from '@/lib/feature-flags';
 
 export type { ModelKey };
 
@@ -23,7 +22,7 @@ export type { ModelKey };
 // Types
 // ============================================================================
 
-export interface UseOpenCodeLocalOptions {
+interface UseOpenCodeLocalOptions {
   agents?: Agent[];
   providers?: ProviderListResponse;
   config?: Config;
@@ -31,7 +30,7 @@ export interface UseOpenCodeLocalOptions {
   sessionId?: string;
 }
 
-export interface OpenCodeLocalAgent {
+interface OpenCodeLocalAgent {
   /** Currently selected agent (or first available) */
   current: Agent | undefined;
   /** List of visible (non-hidden) agents, including subagents */
@@ -42,7 +41,7 @@ export interface OpenCodeLocalAgent {
   move: (direction: 1 | -1) => void;
 }
 
-export interface OpenCodeLocalModel {
+interface OpenCodeLocalModel {
   /** Current resolved model (ephemeral override -> agent.model -> fallback) */
   current: FlatModel | undefined;
   /** Current model as ModelKey (for sending to API) */
@@ -70,7 +69,7 @@ export interface OpenCodeLocalModel {
   };
 }
 
-export interface OpenCodeLocal {
+interface OpenCodeLocal {
   agent: OpenCodeLocalAgent;
   model: OpenCodeLocalModel;
 }
@@ -78,19 +77,6 @@ export interface OpenCodeLocal {
 // ============================================================================
 // Helpers
 // ============================================================================
-
-function uniqueBy<T>(arr: T[], key: (item: T) => string): T[] {
-  const seen = new Set<string>();
-  const result: T[] = [];
-  for (const item of arr) {
-    const k = key(item);
-    if (!seen.has(k)) {
-      seen.add(k);
-      result.push(item);
-    }
-  }
-  return result;
-}
 
 /**
  * Normalize a model value into a ModelKey.
@@ -101,7 +87,7 @@ function uniqueBy<T>(arr: T[], key: (item: T) => string): T[] {
  */
 export function parseModelKey(model: unknown): ModelKey | undefined {
   if (!model) return undefined;
-  if (typeof model === 'object' && model !== null) {
+  if (typeof model === 'object') {
     const obj = model as Record<string, unknown>;
     if (typeof obj.providerID === 'string' && typeof obj.modelID === 'string') {
       return { providerID: obj.providerID, modelID: obj.modelID };
@@ -212,17 +198,8 @@ export function useOpenCodeLocal({
   );
 
   // ---- Agent state — persisted per-session in localStorage so switching tabs preserves selection ----
-  // Project-only agents (orchestrator/project-maintainer/worker) are hidden
-  // when the project paradigm is off; their bodies reference project
-  // tools that aren't registered in default mode.
   const visibleAgents = useMemo<Agent[]>(
-    () => {
-      // Keep in sync with use-visible-agents.ts:PROJECT_ONLY_AGENTS.
-      const projectOnlyAgents = new Set(['project-manager']);
-      return (Array.isArray(rawAgents) ? rawAgents : []).filter(
-        (a) => !a.hidden && (featureFlags.enableProjects || !projectOnlyAgents.has(a.name)),
-      );
-    },
+    () => (Array.isArray(rawAgents) ? rawAgents : []).filter((a) => !a.hidden),
     [rawAgents],
   );
 

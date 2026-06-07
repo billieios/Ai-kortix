@@ -18,14 +18,14 @@ import type { AccountState } from '@/lib/api/billing';
 import { cn } from '@/lib/utils';
 import { AlertTriangle, ArrowRight, Check, Loader2 } from 'lucide-react';
 
-export interface TeamPlanCheckoutProps {
+interface TeamPlanCheckoutProps {
   accountState?: AccountState;
   /** Drop the outer border/radius so a parent container (e.g. a Dialog) owns the chrome. */
   embedded?: boolean;
   className?: string;
 }
 
-export function TeamPlanCheckout({
+function TeamPlanCheckout({
   accountState,
   embedded = false,
   className,
@@ -138,7 +138,7 @@ export function TeamPlanCheckout({
 // — never hand-roll another Dialog. It always shows the Team plan checkout
 // (subscribing is the core action); the CTA goes straight to Stripe. Top-ups
 // for already-subscribed accounts live on the Billing tab, not in a modal.
-export interface TeamPlanDialogProps {
+interface TeamPlanDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   accountState?: AccountState;

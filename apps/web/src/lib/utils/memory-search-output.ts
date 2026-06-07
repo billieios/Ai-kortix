@@ -1,6 +1,6 @@
-export type MemorySearchHitSource = 'ltm' | 'obs' | 'unknown';
+type MemorySearchHitSource = 'ltm' | 'obs' | 'unknown';
 
-export interface ParsedMemorySearchHit {
+interface ParsedMemorySearchHit {
   id: string;
   type: string;
   source: MemorySearchHitSource;
@@ -9,7 +9,7 @@ export interface ParsedMemorySearchHit {
   files: string[];
 }
 
-export interface ParsedMemorySearchOutput {
+interface ParsedMemorySearchOutput {
   matched: boolean;
   label: string;
   query: string;

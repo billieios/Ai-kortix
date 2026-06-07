@@ -155,14 +155,22 @@ mock.module("../snapshots/builder", () => ({
   deleteSandboxImage: async () => ({ deleted: false, snapshotName: "kortix-default-test", slug: "default" }),
   listSnapshotBuilds: async () => [],
   listSandboxTemplates: async () => [],
+  reconcileStaleBuilds: async () => ({ checked: 0, updated: 0 }),
   resolveTemplate: async () => ({ slug: "default", spec: {}, isDefault: true }),
   kickPreBuild: () => {},
+  ensurePlatformDefaultImage: async () => ({ snapshotName: "kortix-default-test", slug: "default", contentHash: "a".repeat(64), built: false, isDefault: true }),
+  kickStartupPreBuild: () => {},
+  reconcileProjectTemplates: async () => ({ checked: 0, updated: 0 }),
+  kickProjectTemplatePrebuilds: () => {},
   resolveCommitSha: async () => "a".repeat(40),
   DEFAULT_SANDBOX_SLUG: "default",
 }));
 
 mock.module('../projects/github', () => ({
+  parseGitHubRepoUrl: () => null,
+  isOrgAccount: async () => false,
   buildGitHubAppInstallUrl: () => 'https://github.com/apps/kortix-test/installations/new',
+  createGitHubAppJwt: () => 'jwt-test',
   verifyGitHubAppInstallState: (state: string) => state,
   verifyGitHubAppInstallStatePayload: (state: string) => ({
     accountId: state,
@@ -170,8 +178,12 @@ mock.module('../projects/github', () => ({
     issuedAt: Math.floor(Date.now() / 1000),
   }),
   getGitHubPatAuthContext: () => ({ token: 'pat-token', source: 'pat', owner: 'kortix-org' }),
+  addCollaborator: async () => undefined,
   deleteFile: async () => undefined,
+  deleteRepo: async () => undefined,
   commitFile: async () => undefined,
+  getBranchCommitSha: async () => 'a'.repeat(40),
+  createBranchRef: async () => undefined,
   createInstallationToken: async () => ({ token: 'installation-token' }),
   createRepo: async () => {
     throw new Error('not used');
@@ -234,6 +246,14 @@ mock.module('../repositories/account-tokens', () => ({
   createAccountToken: async () => ({ secretKey: PROJECT_RUNTIME_PAT }),
   listAccountTokens: async () => [],
   revokeAccountToken: async () => true,
+  validateAccountToken: async (secretKey: string) => ({
+    isValid: secretKey === PROJECT_RUNTIME_PAT,
+    accountId: ACCOUNT_ID,
+    userId: USER_ID,
+    projectId: PROJECT_ID,
+    tokenId: 'token_test',
+    error: secretKey === PROJECT_RUNTIME_PAT ? undefined : 'Invalid PAT',
+  }),
 }));
 
 // Pin the concurrent-session cap to 1 regardless of env mode so this test
@@ -241,9 +261,9 @@ mock.module('../repositories/account-tokens', () => ({
 // the cap when KORTIX_BILLING_INTERNAL_ENABLED is false.
 mock.module('../shared/account-limits', () => ({
   resolveAccountTier: async () => 'free',
+  maxProjectsForAccount: async () => 1,
   maxConcurrentSessionsForTier: () => 1,
   sessionLlmPolicyForTier: () => ({ limit: 60, windowMs: 60_000 }),
-  clearAccountLimitCache: () => undefined,
 }));
 
 mock.module('../shared/supabase', () => ({
@@ -257,7 +277,9 @@ mock.module('../shared/supabase', () => ({
 }));
 
 mock.module('../shared/db', () => ({
+  hasDatabase: true,
   db: {
+    execute: async () => [],
     select: (fields?: Record<string, unknown>) => ({
       from: (table: unknown) => ({
         where: () => ({
@@ -728,7 +750,6 @@ describe('project session API contract', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Human name',
-        opencode_session_id: 'oc-123',
         metadata: { custom: 'ok' },
       }),
     });
@@ -736,9 +757,8 @@ describe('project session API contract', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.name).toBe('Human name');
-    expect(body.opencode_session_id).toBe('oc-123');
     expect(body.status).toBe('provisioning');
-    expect(body.metadata).toEqual({ existing: true, custom: 'ok', name: 'Human name' });
+    expect(body.metadata).toEqual({ existing: true, custom: 'ok', custom_name: 'Human name' });
   });
 
   test('rejects unknown providers before creating a git branch', async () => {
@@ -805,7 +825,7 @@ describe('project session API contract', () => {
     // injects the single sandbox KORTIX_TOKEN at the provider boundary.
     expect(env.KORTIX_PROJECT_ID).toBe(PROJECT_ID);
     expect(env.KORTIX_SESSION_ID).toBeTruthy();
-    expect(env.KORTIX_REPO_URL).toBe(projectRow.repoUrl);
+    expect(env.KORTIX_REPO_URL).toBe(`${process.env.KORTIX_URL}/v1/git/${PROJECT_ID}.git`);
     expect(env.KORTIX_BASE_REF).toBe('main');
     // LLM/tool-router URLs are no longer injected — the sandbox derives any
     // router endpoint it needs from KORTIX_API_URL.

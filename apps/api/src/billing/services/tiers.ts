@@ -3,8 +3,6 @@ import { config } from '../../config';
 
 export const TOKEN_PRICE_MULTIPLIER = 1.2;
 export const MINIMUM_CREDIT_FOR_RUN = 0.01;
-export const DEFAULT_TOKEN_COST = 0.000002;
-export const CREDITS_PER_DOLLAR = 100;
 
 /** One-time credit grant per machine provisioned ($5 = 500 display credits). */
 export const MACHINE_CREDIT_BONUS = 5;
@@ -32,8 +30,8 @@ export function llmPriceMarkup(): number {
 // (billing_model='legacy') but new accounts get billing_model='per_seat'
 // from the setup flow.
 //
-// Each account is billed $20/month × number of accepted account_members.
-// $20 grants $20 of fungible wallet credits — there's NO separate compute/
+// Each account is billed $40/month × number of accepted account_members.
+// $40 grants $40 of fungible wallet credits — there's NO separate compute/
 // LLM bucket in the wallet. Spend is debited from the unified balance; the
 // credit_ledger.type tag (`compute_debit` / `llm_debit`) drives the UI
 // usage breakdown.
@@ -69,8 +67,6 @@ export const COMPUTE_DISK_PRICE_PER_GB_SECOND    = 0.00000003;
  *  this. Applied before the markup so users are billed on our actual (discounted)
  *  cost, not Daytona's list. Bump toward 1.0 if the discount shrinks. */
 export const DAYTONA_DISCOUNT = 0.5;
-/** Stopped-but-not-destroyed sandboxes pay a fraction of the disk rate. v2: not billed; reserved for future. */
-export const COMPUTE_ARCHIVE_DISK_MULTIPLIER     = 0.25;
 
 // Auto-topup defaults for per-seat accounts scale with seat count.
 // effectiveThreshold = AUTO_TOPUP_DEFAULT_THRESHOLD_PER_SEAT × seat_count
@@ -83,10 +79,9 @@ export const AUTO_TOPUP_DEFAULT_AMOUNT_PER_SEAT    = 20;
 
 // Sensible caps for the per-seat plan. Effectively uncapped for normal use.
 export const MAX_PROJECTS_PER_ACCOUNT       = 200;
-export const MAX_CONCURRENT_SANDBOXES_PER_SEAT = 3;
 export const MAX_SEATS_PER_ACCOUNT          = 100;
 
-export type BillingModel = 'legacy' | 'per_seat';
+type BillingModel = 'legacy' | 'per_seat';
 
 /** Default auto-topup for a per-seat account given its current seat count. */
 export function defaultAutoTopupForSeats(seatCount: number): { threshold: number; amount: number } {
@@ -98,7 +93,7 @@ export function defaultAutoTopupForSeats(seatCount: number): { threshold: number
 }
 
 /**
- * Monthly wallet grant for N seats. $20 per seat, fungible across compute
+ * Monthly wallet grant for N seats. $40 per seat, fungible across compute
  * and LLM usage. Per-category transparency comes from the credit_ledger
  * (compute_debit / llm_debit), not from a wallet partition.
  */
@@ -119,7 +114,7 @@ interface ComputeTier {
   priceUsd: number;
 }
 
-export const COMPUTE_TIERS: Record<string, ComputeTier> = {
+const COMPUTE_TIERS: Record<string, ComputeTier> = {
   pro:   { label: 'Pro',   cores: 8,  memoryGb: 16, diskGb: 320, priceUsd: 40 },
   power: { label: 'Power', cores: 12, memoryGb: 24, diskGb: 480, priceUsd: 60 },
   ultra: { label: 'Ultra', cores: 16, memoryGb: 32, diskGb: 640, priceUsd: 80 },
@@ -225,7 +220,6 @@ interface TierPriceIds {
 interface StripePriceConfig {
   subscriptions: Record<string, TierPriceIds>;
   credits: Record<number, string>;
-  productId: string;
   computeProductId: string;
 }
 
@@ -256,7 +250,6 @@ const STRIPE_PRICES_PROD: StripePriceConfig = {
     250: 'price_1RxmRAG6l1KZGqIrtBIMsZAj',
     500: 'price_1RxmRGG6l1KZGqIrSyvl6w1G',
   },
-  productId: 'prod_SCl7AQ2C8kK1CD',
   computeProductId: 'prod_SCl7AQ2C8kK1CD', // TODO: create prod compute product
 };
 
@@ -278,7 +271,6 @@ const STRIPE_PRICES_STAGING: StripePriceConfig = {
     250: 'price_1RxmO6G6l1KZGqIrBF8Kx87G',
     500: 'price_1RxmOFG6l1KZGqIrn4wgORnH',
   },
-  productId: 'prod_U3CxqRenahYVvj',
   computeProductId: 'prod_U6B5Gh1aMPdnLO',
 };
 
@@ -303,7 +295,6 @@ const STRIPE_PRICES_DEV: StripePriceConfig = {
     250: 'price_1TeyAAG6l1KZGqIrZavIxtSE',
     500: 'price_1TeyAAG6l1KZGqIrm5HnnDaT',
   },
-  productId: 'prod_UeGhOr4r0v9gna',
   computeProductId: 'prod_UeGh9sa2UA2wRR',
 };
 
@@ -313,10 +304,6 @@ function getStripePrices(): StripePriceConfig {
     case 'staging': return STRIPE_PRICES_STAGING;
     default:        return STRIPE_PRICES_DEV; // 'dev' / unset → local test sandbox
   }
-}
-
-export function getProductId(): string {
-  return getStripePrices().productId;
 }
 
 export function getComputeProductId(): string {
@@ -336,10 +323,6 @@ export function resolvePriceId(tierKey: string, billingPeriod?: string): string 
 export function resolveCreditPriceId(amountDollars: number): string | null {
   const prices = getStripePrices();
   return prices.credits[amountDollars] ?? null;
-}
-
-export function getCreditPackageAmounts(): number[] {
-  return Object.keys(getStripePrices().credits).map(Number).sort((a, b) => a - b);
 }
 
 // ─── Price ID ↔ Tier reverse lookup ─────────────────────────────────────────
@@ -384,16 +367,8 @@ export function getBillingPeriodByPriceId(priceId: string): 'monthly' | 'yearly'
   return null;
 }
 
-export function getAllTiers(): TierConfig[] {
-  return Object.values(TIERS);
-}
-
 export function getVisibleTiers(): TierConfig[] {
   return Object.values(TIERS).filter((t) => !t.hidden && t.name !== 'none');
-}
-
-export function isValidTier(name: string): boolean {
-  return name in TIERS;
 }
 
 export function getMonthlyCredits(tierName: string): number {
@@ -474,7 +449,7 @@ export function canClaimPerSeat(args: {
 }
 
 /** Legacy paid tiers eligible for the "claim computer" flow. */
-export const LEGACY_PAID_TIERS = ['tier_2_20', 'tier_6_50', 'tier_12_100', 'tier_25_200', 'tier_50_400', 'tier_125_800', 'tier_200_1000', 'tier_150_1200'] as const;
+const LEGACY_PAID_TIERS = ['tier_2_20', 'tier_6_50', 'tier_12_100', 'tier_25_200', 'tier_50_400', 'tier_125_800', 'tier_200_1000', 'tier_150_1200'] as const;
 
 export function isLegacyPaidTier(tierName: string): boolean {
   return (LEGACY_PAID_TIERS as readonly string[]).includes(tierName);
@@ -484,7 +459,7 @@ export function getDailyCreditConfig(tierName: string): DailyCreditConfig | null
   return getTier(tierName).dailyCreditConfig;
 }
 
-export function getTierOrder(tierName: string): number {
+function getTierOrder(tierName: string): number {
   const order = [
     'none',
     'free',
@@ -505,10 +480,6 @@ export function getTierOrder(tierName: string): number {
 
 export function isUpgrade(fromTier: string, toTier: string): boolean {
   return getTierOrder(toTier) > getTierOrder(fromTier);
-}
-
-export function isDowngrade(fromTier: string, toTier: string): boolean {
-  return getTierOrder(toTier) < getTierOrder(fromTier);
 }
 
 // ─── RevenueCat (mobile billing — untouched) ─────────────────────────────────

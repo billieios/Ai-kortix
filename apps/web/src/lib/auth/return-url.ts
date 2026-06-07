@@ -1,5 +1,5 @@
 // Post-auth landing goes to the projects list.
-const DEFAULT_AUTH_RETURN_URL = '/projects';
+export const DEFAULT_AUTH_RETURN_URL = '/projects';
 const LEGACY_AUTH_RETURN_PREFIXES = [
   '/dashboard',
   '/instances',
@@ -14,7 +14,7 @@ export function sanitizeAuthReturnUrl(
   if (!value) return fallback;
 
   const trimmedValue = value.trim();
-  let decodedValue = trimmedValue;
+  let decodedValue: string;
   try {
     decodedValue = decodeURIComponent(trimmedValue);
   } catch {
@@ -47,5 +47,3 @@ export function sanitizeAuthReturnUrl(
 
   return trimmedValue;
 }
-
-export { DEFAULT_AUTH_RETURN_URL };
